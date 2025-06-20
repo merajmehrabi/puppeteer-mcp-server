@@ -87,7 +87,7 @@ Add the following to your Claude Desktop configuration file (located at `%APPDAT
 {
   "mcpServers": {
     "puppeteer": {
-      "command": "puppeteer-mcp-server",
+      "command": "mcp-server-puppeteer",
       "args": [],
       "env": {}
     }
@@ -102,7 +102,7 @@ Add the following to your Claude Desktop configuration file (located at `%APPDAT
   "mcpServers": {
     "puppeteer": {
       "command": "npx",
-      "args": ["-y", "puppeteer-mcp-server"],
+      "args": ["-y", "mcp-server-puppeteer"],
       "env": {}
     }
   }
@@ -135,7 +135,7 @@ Add the following to your Claude VSCode extension MCP settings file (located at 
 {
   "mcpServers": {
     "puppeteer": {
-      "command": "puppeteer-mcp-server",
+      "command": "mcp-server-puppeteer",
       "args": [],
       "env": {}
     }
@@ -150,7 +150,7 @@ Add the following to your Claude VSCode extension MCP settings file (located at 
   "mcpServers": {
     "puppeteer": {
       "command": "npx",
-      "args": ["-y", "puppeteer-mcp-server"],
+      "args": ["-y", "mcp-server-puppeteer"],
       "env": {}
     }
   }
