@@ -1,6 +1,7 @@
 import puppeteer, { Browser, Page } from "puppeteer";
+import fetch, { Response } from "node-fetch";
 import { logger } from "../config/logger.js";
-import { dockerConfig, npxConfig, DEFAULT_NAVIGATION_TIMEOUT } from "../config/browser.js";
+import { DEFAULT_NAVIGATION_TIMEOUT } from "../config/browser.js";
 import { ActiveTab } from "../types/global.js";
 
 // Global browser instance
@@ -9,36 +10,65 @@ let page: Page | undefined;
 
 export async function ensureBrowser(): Promise<Page> {
   if (!browser) {
-    logger.info('Launching browser with config:', process.env.DOCKER_CONTAINER ? 'docker' : 'npx');
-    browser = await puppeteer.launch(process.env.DOCKER_CONTAINER ? dockerConfig : npxConfig);
-    const pages = await browser.pages();
-    page = pages[0];
-
-    // Set default navigation timeout
-    await page.setDefaultNavigationTimeout(DEFAULT_NAVIGATION_TIMEOUT);
-    
-    // Enable JavaScript
-    await page.setJavaScriptEnabled(true);
-    
-    logger.info('Browser launched successfully');
+    // Try to connect to existing browser first on default port
+    try {
+      logger.info('Attempting to connect to existing Chrome browser on port 9222');
+      const wsEndpoint = await getDebuggerWebSocketUrl(9222);
+      const connectedPage = await connectToExistingBrowser(wsEndpoint);
+      logger.info('Successfully connected to existing Chrome browser');
+      return connectedPage;
+    } catch (error) {
+      logger.error('Failed to connect to existing browser:', (error as Error).message);
+      throw new Error(
+        'No existing Chrome browser with remote debugging found. ' +
+        'Please start Chrome with --remote-debugging-port=9222 and try again. ' +
+        'This server no longer launches its own browser instances.'
+      );
+    }
   }
   return page!;
 }
 
-export async function getDebuggerWebSocketUrl(port: number = 9222): Promise<string> {
+async function tryFetch(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1000); // 1 second timeout
+  
   try {
-    const response = await fetch(`http://localhost:${port}/json/version`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch debugger info: ${response.statusText}`);
-    }
-    const data = await response.json();
-    if (!data.webSocketDebuggerUrl) {
-      throw new Error("No WebSocket debugger URL found. Is Chrome running with --remote-debugging-port?");
-    }
-    return data.webSocketDebuggerUrl;
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+    return response;
   } catch (error) {
-    throw new Error(`Failed to connect to Chrome debugging port ${port}: ${(error as Error).message}`);
+    clearTimeout(timeout);
+    throw error;
   }
+}
+
+export async function getDebuggerWebSocketUrl(port: number = 9222): Promise<string> {
+  const urls = [
+    `http://127.0.0.1:${port}/json/version`, // IPv4 first (usually faster)
+    `http://localhost:${port}/json/version`  // Falls back to system resolver
+  ];
+  
+  let lastError: Error | null = null;
+  
+  for (const url of urls) {
+    try {
+      const response = await tryFetch(url);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch debugger info: ${response.statusText}`);
+      }
+      const data = await response.json() as any;
+      if (!data.webSocketDebuggerUrl) {
+        throw new Error("No WebSocket debugger URL found. Is Chrome running with --remote-debugging-port?");
+      }
+      return data.webSocketDebuggerUrl;
+    } catch (error) {
+      lastError = error as Error;
+      continue; // Try next URL
+    }
+  }
+  
+  throw new Error(`Failed to connect to Chrome debugging port ${port}: ${lastError?.message}`);
 }
 
 export async function connectToExistingBrowser(
