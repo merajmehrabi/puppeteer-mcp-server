@@ -87,7 +87,7 @@ Add the following to your Claude Desktop configuration file (located at `%APPDAT
 {
   "mcpServers": {
     "puppeteer": {
-      "command": "puppeteer-mcp-server",
+      "command": "mcp-server-puppeteer",
       "args": [],
       "env": {}
     }
