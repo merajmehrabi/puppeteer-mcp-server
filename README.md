@@ -1,6 +1,6 @@
 # Puppeteer MCP Server
 
-[![smithery badge](https://smithery.ai/badge/@merajmehrabi/puppeteer-mcp-server)](https://smithery.ai/server/@merajmehrabi/puppeteer-mcp-server)
+[![Listed on Skillselion](https://skillselion.com/badge/mcp/tool/io.github.merajmehrabi/puppeteer-mcp-server.svg)](https://skillselion.com/mcp/tool/io.github.merajmehrabi/puppeteer-mcp-server)
 This MCP server provides browser automation capabilities through Puppeteer, allowing interaction with both new browser instances and existing Chrome windows.
 
 ## Acknowledgment
