@@ -12,7 +12,8 @@
     },
     "type": "module",
     "bin": {
-      "mcp-server-puppeteer": "dist/index.js"
+      "mcp-server-puppeteer": "dist/index.js",
+      "puppeteer-mcp-server": "dist/index.js"
     },
     "files": [
       "dist"
@@ -20,10 +21,12 @@
     "scripts": {
       "build": "tsc && shx chmod +x dist/*.js",
       "prepare": "npm run build",
+      "start": "node dist/index.js",
+      "test": "node --test test/smoke.mjs",
       "watch": "tsc --watch"
     },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.0.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "puppeteer": "^23.4.0",
     "winston": "^3.11.0",
     "winston-daily-rotate-file": "^5.0.0"

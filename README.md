@@ -179,7 +179,14 @@ For source installation, replace `path/to/puppeteer-mcp-server` with the actual 
 
 ### Standard Mode
 
-The server will launch a new browser instance by default.
+The server will launch a new browser instance by default. Set these variables in the `env` block of your MCP configuration to change how it starts:
+
+| Variable | Effect when set to `"true"` |
+|----------|------------------------------|
+| `PUPPETEER_HEADLESS` | Run without a visible browser window |
+| `PUPPETEER_NO_SANDBOX` | Add `--no-sandbox` (needed on some servers and containers; it weakens browser isolation) |
+| `PUPPETEER_DISABLE_GPU` | Add `--disable-gpu` |
+| `PUPPETEER_DISABLE_DEV_SHM` | Add `--disable-dev-shm-usage` |
 
 ### Active Tab Mode
 
@@ -204,7 +211,7 @@ To connect to an existing Chrome window:
 4. Connect using the `puppeteer_connect_active_tab` tool:
    ```json
    {
-     "targetUrl": "https://example.com", // Optional: specific tab URL
+     "targetUrl": "https://example.com", // Optional: exact URL of an open tab
      "debugPort": 9222 // Optional: defaults to 9222
    }
    ```
@@ -226,6 +233,9 @@ Connect to an existing Chrome instance with remote debugging enabled.
 ### puppeteer_navigate
 Navigate to a URL.
 - Required: `url` - The URL to navigate to
+- Optional:
+  - `waitUntil` - `load`, `domcontentloaded`, `networkidle0` or `networkidle2` (default: `networkidle0`). Use `domcontentloaded` for sites that keep connections open, such as dev servers with hot reload
+  - `timeout` - Navigation timeout in milliseconds (default: 30000)
 
 ### puppeteer_screenshot
 Take a screenshot of the current page or a specific element.
@@ -272,7 +282,7 @@ When using remote debugging:
 ### File-based Logging
 The server implements comprehensive logging using Winston:
 
-- Location: `logs/` directory
+- Location: `.puppeteer-mcp-server/logs/` in your home directory, or a `puppeteer-mcp-server-*` folder in the system temp directory if home is not writable
 - File Pattern: `mcp-puppeteer-YYYY-MM-DD.log`
 - Log Rotation:
   - Daily rotation
@@ -292,8 +302,8 @@ The server implements comprehensive logging using Winston:
 - Navigation attempts and results
 - Tool executions and outcomes
 - Error details with stack traces
-- Browser console output
-- Resource usage (screenshots, console logs)
+
+Argument values, page titles and full URLs are not logged. In Active Tab Mode, console messages and uncaught page errors are available through the `console://logs` resource, not the log file.
 
 ## Error Handling
 

@@ -6,8 +6,17 @@ import { ActiveTab } from "../types/global.js";
 // Global browser instance
 let browser: Browser | undefined;
 let page: Page | undefined;
+// True when the browser belongs to the user and must be left running
+let attached = false;
 
 export async function ensureBrowser(): Promise<Page> {
+  if (browser && (!browser.connected || page?.isClosed())) {
+    const wasAttached = attached;
+    await closeBrowser();
+    if (wasAttached) {
+      throw new Error("The connected Chrome or its tab was closed. Reconnect with puppeteer_connect_active_tab, or call this tool again to launch a new browser.");
+    }
+  }
   if (!browser) {
     logger.info('Launching browser with config:', process.env.DOCKER_CONTAINER ? 'docker' : 'npx');
     browser = await puppeteer.launch(process.env.DOCKER_CONTAINER ? dockerConfig : npxConfig);
@@ -27,7 +36,7 @@ export async function ensureBrowser(): Promise<Page> {
 
 export async function getDebuggerWebSocketUrl(port: number = 9222): Promise<string> {
   try {
-    const response = await fetch(`http://localhost:${port}/json/version`);
+    const response = await fetch(`http://127.0.0.1:${port}/json/version`);
     if (!response.ok) {
       throw new Error(`Failed to fetch debugger info: ${response.statusText}`);
     }
@@ -46,15 +55,10 @@ export async function connectToExistingBrowser(
   targetUrl?: string,
   onConsoleMessage?: (logEntry: string) => void
 ): Promise<Page> {
-  logger.info('Connecting to existing browser', { wsEndpoint, targetUrl });
+  logger.info('Connecting to existing browser');
   try {
-    // If we have an existing Puppeteer-launched browser, close it
-    if (browser && !browser.isConnected()) {
-      logger.debug('Closing existing browser connection');
-      await browser.close();
-      browser = undefined;
-      page = undefined;
-    }
+    // Release the current browser, so a reconnect does not record console messages twice
+    await closeBrowser();
 
     // Connect to the browser instance with null viewport to maintain browser's viewport
     logger.debug('Establishing connection to browser');
@@ -62,6 +66,7 @@ export async function connectToExistingBrowser(
       browserWSEndpoint: wsEndpoint,
       defaultViewport: null
     });
+    attached = true;
     logger.info('Successfully connected to browser');
 
     // Get all pages and find non-extension pages
@@ -72,11 +77,11 @@ export async function connectToExistingBrowser(
       const url = await p.url();
       if (!url.startsWith('chrome-extension://')) {
         const title = await p.title();
-        logger.info('Found active webpage:', { url, title });
         activeTabs.push({ page: p, url, title });
       }
     }
 
+    logger.info('Found active webpages', { count: activeTabs.length });
     if (activeTabs.length === 0) {
       throw new Error("No active non-extension pages found in the browser");
     }
@@ -84,8 +89,12 @@ export async function connectToExistingBrowser(
     // Select appropriate page
     if (targetUrl) {
       // Find the page with matching URL
-      const targetTab = activeTabs.find(tab => tab.url === targetUrl);
-      page = targetTab ? targetTab.page : activeTabs[0].page;
+      const target = new URL(targetUrl).href;
+      const targetTab = activeTabs.find(tab => tab.url === target);
+      if (!targetTab) {
+        throw new Error(`No open tab matches ${targetUrl}`);
+      }
+      page = targetTab.page;
     } else {
       // Use the first active non-extension page
       page = activeTabs[0].page;
@@ -102,19 +111,23 @@ export async function connectToExistingBrowser(
         const logEntry = `[${msg.type()}] ${msg.text()}`;
         onConsoleMessage(logEntry);
       });
+      // Uncaught exceptions are not console messages, so they need their own listener
+      page.on("pageerror", (error) => onConsoleMessage(`[error] Uncaught ${error}`));
     }
 
     return page;
   } catch (error) {
+    await closeBrowser();
     throw error;
   }
 }
 
 export async function closeBrowser(): Promise<void> {
   if (browser) {
-    await browser.close();
+    await (attached ? browser.disconnect() : browser.close());
     browser = undefined;
     page = undefined;
+    attached = false;
   }
 }
 

@@ -9,6 +9,16 @@ import {
 } from "../browser/connection.js";
 import { notifyConsoleUpdate, notifyScreenshotUpdate } from "../resources/handlers.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Page } from "puppeteer";
+
+// URLs can carry tokens, so logs keep only the origin
+function urlOrigin(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return 'invalid URL';
+  }
+}
 
 export async function handleToolCall(
   name: string, 
@@ -16,8 +26,10 @@ export async function handleToolCall(
   state: BrowserState,
   server: Server
 ): Promise<CallToolResult> {
-  logger.debug('Tool call received', { tool: name, arguments: args });
-  const page = await ensureBrowser();
+  // Argument values can hold passwords or tokens, so log only their names
+  logger.debug('Tool call received', { tool: name, argumentNames: Object.keys(args ?? {}) });
+  // Connecting to a running Chrome must not launch another browser first
+  const page = (name === "puppeteer_connect_active_tab" ? undefined : await ensureBrowser()) as Page;
 
   switch (name) {
     case "puppeteer_connect_active_tab":
@@ -65,10 +77,12 @@ export async function handleToolCall(
 
     case "puppeteer_navigate":
       try {
-        logger.info('Navigating to URL', { url: args.url });
+        logger.info('Navigating to URL', { origin: urlOrigin(args.url) });
+        const waitUntil = args.waitUntil ?? 'networkidle0';
+        const timeout = args.timeout ?? 30000;
         const response = await page.goto(args.url, {
-          waitUntil: 'networkidle0',
-          timeout: 30000
+          waitUntil,
+          timeout
         });
         
         if (!response) {
@@ -80,7 +94,7 @@ export async function handleToolCall(
           throw new Error(`HTTP error: ${status} ${response.statusText()}`);
         }
 
-        logger.info('Navigation successful', { url: args.url, status });
+        logger.info('Navigation successful', { origin: urlOrigin(args.url), status });
         return {
           content: [{
             type: "text",
@@ -90,7 +104,8 @@ export async function handleToolCall(
         };
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        logger.error('Navigation failed', { url: args.url, error: errorMessage });
+        // Puppeteer appends " at <full URL>" to network errors
+        logger.error('Navigation failed', { origin: urlOrigin(args.url), error: errorMessage.split(' at ')[0] });
         return {
           content: [{
             type: "text",
@@ -165,7 +180,7 @@ export async function handleToolCall(
         return {
           content: [{
             type: "text",
-            text: `Filled ${args.selector} with: ${args.value}`,
+            text: `Filled ${args.selector}`,
           }],
           isError: false,
         };
@@ -262,7 +277,8 @@ export async function handleToolCall(
           isError: false,
         };
       } catch (error) {
-        logger.error('Script evaluation failed', { error: error instanceof Error ? error.message : String(error) });
+        // The message can quote the script, so log only the error type
+        logger.error('Script evaluation failed', { error: error instanceof Error ? error.name : typeof error });
         return {
           content: [{
             type: "text",
