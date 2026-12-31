@@ -16,7 +16,8 @@ export async function handleToolCall(
   state: BrowserState,
   server: Server
 ): Promise<CallToolResult> {
-  logger.debug('Tool call received', { tool: name, arguments: args });
+  // Argument values can hold passwords or tokens, so log only their names
+  logger.debug('Tool call received', { tool: name, argumentNames: Object.keys(args ?? {}) });
   const page = await ensureBrowser();
 
   switch (name) {
@@ -165,7 +166,7 @@ export async function handleToolCall(
         return {
           content: [{
             type: "text",
-            text: `Filled ${args.selector} with: ${args.value}`,
+            text: `Filled ${args.selector}`,
           }],
           isError: false,
         };
