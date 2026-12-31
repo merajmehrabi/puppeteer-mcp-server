@@ -9,6 +9,7 @@ import {
 } from "../browser/connection.js";
 import { notifyConsoleUpdate, notifyScreenshotUpdate } from "../resources/handlers.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Page } from "puppeteer";
 
 export async function handleToolCall(
   name: string, 
@@ -18,7 +19,8 @@ export async function handleToolCall(
 ): Promise<CallToolResult> {
   // Argument values can hold passwords or tokens, so log only their names
   logger.debug('Tool call received', { tool: name, argumentNames: Object.keys(args ?? {}) });
-  const page = await ensureBrowser();
+  // Connecting to a running Chrome must not launch another browser first
+  const page = (name === "puppeteer_connect_active_tab" ? undefined : await ensureBrowser()) as Page;
 
   switch (name) {
     case "puppeteer_connect_active_tab":
@@ -67,11 +69,11 @@ export async function handleToolCall(
     case "puppeteer_navigate":
       try {
         logger.info('Navigating to URL', { url: args.url });
-        const waitUntil = args.waitUntil || 'domcontentloaded';
-        const timeout = args.timeout || 30000;
+        const waitUntil = args.waitUntil ?? 'networkidle0';
+        const timeout = args.timeout ?? 30000;
         const response = await page.goto(args.url, {
-          waitUntil: waitUntil as any,
-          timeout: timeout
+          waitUntil,
+          timeout
         });
         
         if (!response) {

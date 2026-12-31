@@ -6,6 +6,8 @@ import { ActiveTab } from "../types/global.js";
 // Global browser instance
 let browser: Browser | undefined;
 let page: Page | undefined;
+// True when the browser belongs to the user and must be left running
+let attached = false;
 
 export async function ensureBrowser(): Promise<Page> {
   if (!browser) {
@@ -27,7 +29,7 @@ export async function ensureBrowser(): Promise<Page> {
 
 export async function getDebuggerWebSocketUrl(port: number = 9222): Promise<string> {
   try {
-    const response = await fetch(`http://localhost:${port}/json/version`);
+    const response = await fetch(`http://127.0.0.1:${port}/json/version`);
     if (!response.ok) {
       throw new Error(`Failed to fetch debugger info: ${response.statusText}`);
     }
@@ -48,13 +50,8 @@ export async function connectToExistingBrowser(
 ): Promise<Page> {
   logger.info('Connecting to existing browser', { wsEndpoint, targetUrl });
   try {
-    // If we have an existing Puppeteer-launched browser, close it
-    if (browser && !browser.isConnected()) {
-      logger.debug('Closing existing browser connection');
-      await browser.close();
-      browser = undefined;
-      page = undefined;
-    }
+    // Release the current browser, so a reconnect does not record console messages twice
+    await closeBrowser();
 
     // Connect to the browser instance with null viewport to maintain browser's viewport
     logger.debug('Establishing connection to browser');
@@ -62,6 +59,7 @@ export async function connectToExistingBrowser(
       browserWSEndpoint: wsEndpoint,
       defaultViewport: null
     });
+    attached = true;
     logger.info('Successfully connected to browser');
 
     // Get all pages and find non-extension pages
@@ -102,6 +100,8 @@ export async function connectToExistingBrowser(
         const logEntry = `[${msg.type()}] ${msg.text()}`;
         onConsoleMessage(logEntry);
       });
+      // Uncaught exceptions are not console messages, so they need their own listener
+      page.on("pageerror", (error) => onConsoleMessage(`[error] Uncaught ${error}`));
     }
 
     return page;
@@ -112,9 +112,10 @@ export async function connectToExistingBrowser(
 
 export async function closeBrowser(): Promise<void> {
   if (browser) {
-    await browser.close();
+    await (attached ? browser.disconnect() : browser.close());
     browser = undefined;
     page = undefined;
+    attached = false;
   }
 }
 

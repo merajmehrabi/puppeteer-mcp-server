@@ -2,7 +2,7 @@ import { LaunchOptions } from 'puppeteer';
 
 // Environment configuration
 // These allow runtime configuration without modifying source code
-const HEADLESS = process.env.PUPPETEER_HEADLESS !== 'false'; // Default: true
+const HEADLESS = process.env.PUPPETEER_HEADLESS === 'true'; // Default: false
 const NO_SANDBOX = process.env.PUPPETEER_NO_SANDBOX === 'true';
 const DISABLE_GPU = process.env.PUPPETEER_DISABLE_GPU === 'true';
 const DISABLE_DEV_SHM = process.env.PUPPETEER_DISABLE_DEV_SHM === 'true';
@@ -30,7 +30,7 @@ export const npxConfig: LaunchOptions = {
   args: [...buildEnvArgs(), ...commonArgs]
 };
 
-// Docker configuration for containerized environment (legacy, for backwards compatibility)
+// Docker configuration for containerized environment
 export const dockerConfig: LaunchOptions = {
   headless: true,
   args: [

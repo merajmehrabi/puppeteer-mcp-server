@@ -1,10 +1,11 @@
 import winston from 'winston';
 import 'winston-daily-rotate-file';
+import os from 'os';
 import path from 'path';
 import fs from 'fs';
 
-// Create logs directory if it doesn't exist
-const logsDir = path.join(process.cwd(), 'logs');
+// MCP clients may start the server in a read-only directory such as /, so log under the home directory
+const logsDir = path.join(os.homedir(), '.puppeteer-mcp-server', 'logs');
 if (!fs.existsSync(logsDir)) {
   fs.mkdirSync(logsDir, { recursive: true });
 }

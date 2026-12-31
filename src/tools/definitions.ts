@@ -29,7 +29,7 @@ export const TOOLS: Tool[] = [
         url: { type: "string", description: "URL to navigate to" },
         waitUntil: {
           type: "string",
-          description: "When to consider navigation complete. Options: load, domcontentloaded, networkidle0, networkidle2. Default: domcontentloaded. Use networkidle0 only for static sites without WebSocket connections.",
+          description: "When to consider navigation complete. Options: load, domcontentloaded, networkidle0, networkidle2. Default: networkidle0. Use domcontentloaded or load for sites that keep connections open, such as dev servers with hot reload.",
           enum: ["load", "domcontentloaded", "networkidle0", "networkidle2"]
         },
         timeout: {

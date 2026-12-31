@@ -179,7 +179,14 @@ For source installation, replace `path/to/puppeteer-mcp-server` with the actual 
 
 ### Standard Mode
 
-The server will launch a new browser instance by default.
+The server will launch a new browser instance by default. Set these variables in the `env` block of your MCP configuration to change how it starts:
+
+| Variable | Effect when set to `"true"` |
+|----------|------------------------------|
+| `PUPPETEER_HEADLESS` | Run without a visible browser window |
+| `PUPPETEER_NO_SANDBOX` | Add `--no-sandbox` (needed on some servers and containers; it weakens browser isolation) |
+| `PUPPETEER_DISABLE_GPU` | Add `--disable-gpu` |
+| `PUPPETEER_DISABLE_DEV_SHM` | Add `--disable-dev-shm-usage` |
 
 ### Active Tab Mode
 
@@ -226,6 +233,9 @@ Connect to an existing Chrome instance with remote debugging enabled.
 ### puppeteer_navigate
 Navigate to a URL.
 - Required: `url` - The URL to navigate to
+- Optional:
+  - `waitUntil` - `load`, `domcontentloaded`, `networkidle0` or `networkidle2` (default: `networkidle0`). Use `domcontentloaded` for sites that keep connections open, such as dev servers with hot reload
+  - `timeout` - Navigation timeout in milliseconds (default: 30000)
 
 ### puppeteer_screenshot
 Take a screenshot of the current page or a specific element.
@@ -272,7 +282,7 @@ When using remote debugging:
 ### File-based Logging
 The server implements comprehensive logging using Winston:
 
-- Location: `logs/` directory
+- Location: `.puppeteer-mcp-server/logs/` in your home directory
 - File Pattern: `mcp-puppeteer-YYYY-MM-DD.log`
 - Log Rotation:
   - Daily rotation
