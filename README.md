@@ -211,7 +211,7 @@ To connect to an existing Chrome window:
 4. Connect using the `puppeteer_connect_active_tab` tool:
    ```json
    {
-     "targetUrl": "https://example.com", // Optional: specific tab URL
+     "targetUrl": "https://example.com", // Optional: exact URL of an open tab
      "debugPort": 9222 // Optional: defaults to 9222
    }
    ```
@@ -282,7 +282,7 @@ When using remote debugging:
 ### File-based Logging
 The server implements comprehensive logging using Winston:
 
-- Location: `.puppeteer-mcp-server/logs/` in your home directory
+- Location: `.puppeteer-mcp-server/logs/` in your home directory, or a `puppeteer-mcp-server-*` folder in the system temp directory if home is not writable
 - File Pattern: `mcp-puppeteer-YYYY-MM-DD.log`
 - Log Rotation:
   - Daily rotation
@@ -302,8 +302,8 @@ The server implements comprehensive logging using Winston:
 - Navigation attempts and results
 - Tool executions and outcomes
 - Error details with stack traces
-- Browser console output
-- Resource usage (screenshots, console logs)
+
+Argument values, page titles and full URLs are not logged. In Active Tab Mode, console messages and uncaught page errors are available through the `console://logs` resource, not the log file.
 
 ## Error Handling
 

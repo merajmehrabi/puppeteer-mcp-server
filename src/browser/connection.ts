@@ -10,6 +10,13 @@ let page: Page | undefined;
 let attached = false;
 
 export async function ensureBrowser(): Promise<Page> {
+  if (browser && (!browser.connected || page?.isClosed())) {
+    const wasAttached = attached;
+    await closeBrowser();
+    if (wasAttached) {
+      throw new Error("The connected Chrome or its tab was closed. Reconnect with puppeteer_connect_active_tab, or call this tool again to launch a new browser.");
+    }
+  }
   if (!browser) {
     logger.info('Launching browser with config:', process.env.DOCKER_CONTAINER ? 'docker' : 'npx');
     browser = await puppeteer.launch(process.env.DOCKER_CONTAINER ? dockerConfig : npxConfig);
@@ -48,7 +55,7 @@ export async function connectToExistingBrowser(
   targetUrl?: string,
   onConsoleMessage?: (logEntry: string) => void
 ): Promise<Page> {
-  logger.info('Connecting to existing browser', { wsEndpoint, targetUrl });
+  logger.info('Connecting to existing browser');
   try {
     // Release the current browser, so a reconnect does not record console messages twice
     await closeBrowser();
@@ -70,11 +77,11 @@ export async function connectToExistingBrowser(
       const url = await p.url();
       if (!url.startsWith('chrome-extension://')) {
         const title = await p.title();
-        logger.info('Found active webpage:', { url, title });
         activeTabs.push({ page: p, url, title });
       }
     }
 
+    logger.info('Found active webpages', { count: activeTabs.length });
     if (activeTabs.length === 0) {
       throw new Error("No active non-extension pages found in the browser");
     }
@@ -82,8 +89,12 @@ export async function connectToExistingBrowser(
     // Select appropriate page
     if (targetUrl) {
       // Find the page with matching URL
-      const targetTab = activeTabs.find(tab => tab.url === targetUrl);
-      page = targetTab ? targetTab.page : activeTabs[0].page;
+      const target = new URL(targetUrl).href;
+      const targetTab = activeTabs.find(tab => tab.url === target);
+      if (!targetTab) {
+        throw new Error(`No open tab matches ${targetUrl}`);
+      }
+      page = targetTab.page;
     } else {
       // Use the first active non-extension page
       page = activeTabs[0].page;
@@ -106,6 +117,7 @@ export async function connectToExistingBrowser(
 
     return page;
   } catch (error) {
+    await closeBrowser();
     throw error;
   }
 }

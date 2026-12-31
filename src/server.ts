@@ -36,9 +36,15 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOLS,
 }));
 
-server.setRequestHandler(CallToolRequestSchema, async (request) =>
-  handleToolCall(request.params.name, request.params.arguments ?? {}, state, server)
-);
+// All tools share one page, so parallel calls run one after another
+let lastCall: Promise<unknown> = Promise.resolve();
+server.setRequestHandler(CallToolRequestSchema, (request) => {
+  const call = lastCall.then(() =>
+    handleToolCall(request.params.name, request.params.arguments ?? {}, state, server)
+  );
+  lastCall = call.catch(() => {});
+  return call;
+});
 
 // Handle server shutdown
 process.stdin.on("close", async () => {

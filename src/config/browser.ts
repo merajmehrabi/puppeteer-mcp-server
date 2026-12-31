@@ -37,6 +37,7 @@ export const dockerConfig: LaunchOptions = {
     "--no-sandbox",
     "--single-process",
     "--no-zygote",
+    ...buildEnvArgs(),
     ...commonArgs
   ]
 };

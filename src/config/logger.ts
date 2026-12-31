@@ -5,9 +5,14 @@ import path from 'path';
 import fs from 'fs';
 
 // MCP clients may start the server in a read-only directory such as /, so log under the home directory
-const logsDir = path.join(os.homedir(), '.puppeteer-mcp-server', 'logs');
-if (!fs.existsSync(logsDir)) {
+let logsDir: string;
+try {
+  logsDir = path.join(os.homedir(), '.puppeteer-mcp-server', 'logs');
   fs.mkdirSync(logsDir, { recursive: true });
+  fs.accessSync(logsDir, fs.constants.W_OK);
+} catch {
+  // Containers and service users may have no writable home
+  logsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'puppeteer-mcp-server-'));
 }
 
 // Configure Winston logger
