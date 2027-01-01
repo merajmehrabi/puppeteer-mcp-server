@@ -26,7 +26,8 @@ async function startServer(t) {
   await client.connect(new StdioClientTransport({
     command: process.execPath,
     args: ['-e', boot],
-    env: { ...process.env, PUPPETEER_HEADLESS: 'true' },
+    // The patched homedir() would also hide Puppeteer's downloaded Chrome
+    env: { ...process.env, PUPPETEER_HEADLESS: 'true', PUPPETEER_EXECUTABLE_PATH: puppeteer.executablePath() },
   }));
   t.after(async () => {
     await client.close();
