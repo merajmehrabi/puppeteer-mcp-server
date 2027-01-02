@@ -39,6 +39,8 @@ This project is an experimental implementation inspired by [@modelcontextprotoco
 
 ## Installation
 
+Requires Node.js 22.12 or later.
+
 ### Option 1: Install from npm
 
 ```bash

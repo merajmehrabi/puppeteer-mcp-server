@@ -27,7 +27,7 @@ async function startServer(t) {
     command: process.execPath,
     args: ['-e', boot],
     // The patched homedir() would also hide Puppeteer's downloaded Chrome
-    env: { ...process.env, PUPPETEER_HEADLESS: 'true', PUPPETEER_EXECUTABLE_PATH: puppeteer.executablePath() },
+    env: { ...process.env, PUPPETEER_HEADLESS: 'true', PUPPETEER_EXECUTABLE_PATH: await puppeteer.executablePath() },
   }));
   t.after(async () => {
     await client.close();
