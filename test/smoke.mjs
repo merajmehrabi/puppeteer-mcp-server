@@ -105,3 +105,15 @@ test('parallel first calls share one browser', async (t) => {
   await sleep(300);
   assert.equal(readLogs(home).split('Launching browser').length - 1, 1);
 });
+
+test('a page cannot read another site', async (t) => {
+  const site = http.createServer((req, res) => res.end('private-data')).listen(0, '127.0.0.1');
+  t.after(() => site.close());
+  await new Promise((resolve) => site.once('listening', resolve));
+  const { call } = await startServer(t);
+  await call('puppeteer_navigate', { url: 'data:text/html,ok' });
+  const result = await call('puppeteer_evaluate', {
+    script: `return fetch("http://127.0.0.1:${site.address().port}").then((r) => r.text()).catch((e) => "blocked: " + e.message)`,
+  });
+  assert.match(result, /blocked: Failed to fetch/);
+});
